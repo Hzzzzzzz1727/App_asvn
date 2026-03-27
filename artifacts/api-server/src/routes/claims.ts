@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { db, claimsTable, warrantiesTable } from "@workspace/db";
 import { eq, desc } from "drizzle-orm";
-import { z } from "zod/v4";
+import { z } from "zod";
 
 const router: IRouter = Router();
 
