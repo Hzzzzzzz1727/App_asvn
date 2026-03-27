@@ -1,15 +1,18 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: TV Warranty Management API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: warranties
+    description: Warranty management
+  - name: claims
+    description: Warranty claims
 paths:
   /healthz:
     get:
@@ -24,6 +27,159 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /warranties:
+    get:
+      operationId: listWarranties
+      tags: [warranties]
+      summary: List all warranties
+      responses:
+        "200":
+          description: List of warranties
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Warranty"
+    post:
+      operationId: createWarranty
+      tags: [warranties]
+      summary: Register a new warranty
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateWarrantyInput"
+      responses:
+        "201":
+          description: Warranty created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warranty"
+        "400":
+          description: Bad request
+
+  /warranties/{id}:
+    get:
+      operationId: getWarranty
+      tags: [warranties]
+      summary: Get warranty by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Warranty details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warranty"
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteWarranty
+      tags: [warranties]
+      summary: Delete a warranty
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /claims:
+    get:
+      operationId: listClaims
+      tags: [claims]
+      summary: List all claims
+      parameters:
+        - name: warrantyId
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of claims
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Claim"
+    post:
+      operationId: createClaim
+      tags: [claims]
+      summary: Submit a new warranty claim
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateClaimInput"
+      responses:
+        "201":
+          description: Claim created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Claim"
+        "400":
+          description: Bad request
+
+  /claims/{id}:
+    get:
+      operationId: getClaim
+      tags: [claims]
+      summary: Get claim by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Claim details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Claim"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateClaimStatus
+      tags: [claims]
+      summary: Update claim status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateClaimStatusInput"
+      responses:
+        "200":
+          description: Updated claim
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Claim"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +190,145 @@ components:
       required:
         - status
 
+    Warranty:
+      type: object
+      properties:
+        id:
+          type: integer
+        serialNumber:
+          type: string
+        model:
+          type: string
+        brand:
+          type: string
+        purchaseDate:
+          type: string
+          format: date
+        warrantyEndDate:
+          type: string
+          format: date
+        warrantyMonths:
+          type: integer
+        customerName:
+          type: string
+        customerPhone:
+          type: string
+        customerEmail:
+          type: string
+        purchasePlace:
+          type: string
+        status:
+          type: string
+          enum: [active, expired, claimed]
+        notes:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - serialNumber
+        - model
+        - brand
+        - purchaseDate
+        - warrantyEndDate
+        - warrantyMonths
+        - customerName
+        - customerPhone
+        - status
+        - createdAt
+
+    CreateWarrantyInput:
+      type: object
+      properties:
+        serialNumber:
+          type: string
+        model:
+          type: string
+        brand:
+          type: string
+        purchaseDate:
+          type: string
+          format: date
+        warrantyMonths:
+          type: integer
+        customerName:
+          type: string
+        customerPhone:
+          type: string
+        customerEmail:
+          type: string
+        purchasePlace:
+          type: string
+        notes:
+          type: string
+      required:
+        - serialNumber
+        - model
+        - brand
+        - purchaseDate
+        - warrantyMonths
+        - customerName
+        - customerPhone
+
+    Claim:
+      type: object
+      properties:
+        id:
+          type: integer
+        warrantyId:
+          type: integer
+        warrantySerialNumber:
+          type: string
+        warrantyModel:
+          type: string
+        issueType:
+          type: string
+          enum: [screen, audio, power, remote, other]
+        description:
+          type: string
+        status:
+          type: string
+          enum: [pending, in_progress, resolved, rejected]
+        resolution:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - warrantyId
+        - issueType
+        - description
+        - status
+        - createdAt
+        - updatedAt
+
+    CreateClaimInput:
+      type: object
+      properties:
+        warrantyId:
+          type: integer
+        issueType:
+          type: string
+          enum: [screen, audio, power, remote, other]
+        description:
+          type: string
+      required:
+        - warrantyId
+        - issueType
+        - description
+
+    UpdateClaimStatusInput:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [pending, in_progress, resolved, rejected]
+        resolution:
+          type: string
+      required:
+        - status
