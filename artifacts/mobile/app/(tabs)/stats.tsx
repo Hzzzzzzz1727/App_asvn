@@ -48,11 +48,12 @@ export default function StatsScreen() {
     enabled: isConfigured,
   });
 
+  const toS = (v: unknown) => (v == null ? "" : String(v)).toLowerCase();
   const total = cases?.length ?? 0;
-  const done = cases?.filter((c) => c.status?.toLowerCase().includes("hoàn thành") || c.doneDate).length ?? 0;
-  const processing = cases?.filter((c) => c.status?.toLowerCase().includes("đang xử lý")).length ?? 0;
-  const waiting = cases?.filter((c) => c.status?.toLowerCase().includes("chờ")).length ?? 0;
-  const cancelled = cases?.filter((c) => c.status?.toLowerCase().includes("hủy") || c.status?.toLowerCase().includes("cancel")).length ?? 0;
+  const done = cases?.filter((c) => toS(c.status).includes("hoàn thành") || toS(c.status).includes("done") || !!c.doneDate).length ?? 0;
+  const processing = cases?.filter((c) => toS(c.status).includes("đang xử lý") || toS(c.status).includes("processing")).length ?? 0;
+  const waiting = cases?.filter((c) => toS(c.status).includes("chờ") || toS(c.status).includes("wait")).length ?? 0;
+  const cancelled = cases?.filter((c) => toS(c.status).includes("hủy") || toS(c.status).includes("cancel")).length ?? 0;
 
   // Branch breakdown
   const branchMap: Record<string, number> = {};

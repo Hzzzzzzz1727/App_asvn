@@ -28,7 +28,8 @@ function formatDate(dateStr?: string | null): string {
 }
 
 export default function CaseCard({ item, onPress }: Props) {
-  const statusColor = getStatusColor(item.status);
+  const statusStr = item.status == null ? "" : String(item.status);
+  const statusColor = getStatusColor(statusStr);
 
   return (
     <Pressable
@@ -41,7 +42,7 @@ export default function CaseCard({ item, onPress }: Props) {
         </View>
         <View style={[styles.statusBadge, { backgroundColor: statusColor + "20" }]}>
           <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
-          <Text style={[styles.statusText, { color: statusColor }]}>{item.status}</Text>
+          <Text style={[styles.statusText, { color: statusColor }]}>{statusStr || "—"}</Text>
         </View>
       </View>
 

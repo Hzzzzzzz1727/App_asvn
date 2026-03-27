@@ -24,3 +24,9 @@ expertMode = true
 [postMerge]
 path = "scripts/post-merge.sh"
 timeoutMs = 20000
+
+[userenv]
+
+[userenv.shared]
+EXPO_PUBLIC_SUPABASE_URL = "https://aitgsajahebfyppfxkxi.supabase.co"
+EXPO_PUBLIC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFpdGdzYWphaGViZnlwcGZ4a3hpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njg5ODQ2MDcsImV4cCI6MjA4NDU2MDYwN30.TYhSle7DivWo8L10Hr3zN9waOfObYd7DxW544CGalS8"

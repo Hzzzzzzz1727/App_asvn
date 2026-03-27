@@ -83,8 +83,8 @@ export async function updateCaseStatus(
   if (error) throw new Error(error.message);
 }
 
-export function getStatusColor(status: string): string {
-  const s = status?.toLowerCase() ?? "";
+export function getStatusColor(status: unknown): string {
+  const s = (status == null ? "" : String(status)).toLowerCase();
   if (s.includes("hoàn thành") || s.includes("done") || s.includes("xong")) return "#22C55E";
   if (s.includes("đang xử lý") || s.includes("processing")) return "#F59E0B";
   if (s.includes("chờ") || s.includes("wait")) return "#3B82F6";

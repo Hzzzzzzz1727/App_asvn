@@ -34,18 +34,11 @@ export default function HomeScreen() {
 
   const filtered = cases?.filter((c) => {
     if (activeFilter === "Tất cả") return true;
-    if (activeFilter === "Hoàn thành") {
-      return c.status?.toLowerCase().includes("hoàn thành") || c.status?.toLowerCase().includes("done");
-    }
-    if (activeFilter === "Đang xử lý") {
-      return c.status?.toLowerCase().includes("đang xử lý") || c.status?.toLowerCase().includes("processing");
-    }
-    if (activeFilter === "Chờ LK") {
-      return c.status?.toLowerCase().includes("chờ");
-    }
-    if (activeFilter === "Hủy") {
-      return c.status?.toLowerCase().includes("hủy") || c.status?.toLowerCase().includes("cancel");
-    }
+    const s = (c.status == null ? "" : String(c.status)).toLowerCase();
+    if (activeFilter === "Hoàn thành") return s.includes("hoàn thành") || s.includes("done");
+    if (activeFilter === "Đang xử lý") return s.includes("đang xử lý") || s.includes("processing");
+    if (activeFilter === "Chờ LK") return s.includes("chờ");
+    if (activeFilter === "Hủy") return s.includes("hủy") || s.includes("cancel");
     return true;
   }) ?? [];
 
