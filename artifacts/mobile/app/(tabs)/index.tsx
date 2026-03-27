@@ -13,7 +13,7 @@ import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather, Ionicons } from "@expo/vector-icons";
-import { fetchAllCases, type Customer } from "@/lib/api";
+import { fetchAllCases, isConfigured, type Customer } from "@/lib/api";
 import CaseCard from "@/components/CaseCard";
 import ConfigBanner from "@/components/ConfigBanner";
 import Colors from "@/constants/colors";
@@ -29,6 +29,7 @@ export default function HomeScreen() {
   const { data: cases, isLoading, isError, refetch, isFetching } = useQuery({
     queryKey: ["cases"],
     queryFn: fetchAllCases,
+    enabled: isConfigured,
   });
 
   const filtered = cases?.filter((c) => {
@@ -97,7 +98,13 @@ export default function HomeScreen() {
       </View>
 
       {/* List */}
-      {isLoading ? (
+      {!isConfigured ? (
+        <View style={styles.center}>
+          <Ionicons name="settings-outline" size={48} color={C.textSecondary} />
+          <Text style={styles.errorTitle}>Chưa cấu hình</Text>
+          <Text style={styles.errorSub}>Vào Secrets thêm{"\n"}EXPO_PUBLIC_SUPABASE_URL{"\n"}EXPO_PUBLIC_SUPABASE_ANON_KEY</Text>
+        </View>
+      ) : isLoading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={C.primary} />
           <Text style={styles.loadingText}>Đang tải dữ liệu...</Text>
@@ -106,7 +113,7 @@ export default function HomeScreen() {
         <View style={styles.center}>
           <Ionicons name="cloud-offline-outline" size={48} color={C.textSecondary} />
           <Text style={styles.errorTitle}>Không thể kết nối</Text>
-          <Text style={styles.errorSub}>Kiểm tra cấu hình Supabase</Text>
+          <Text style={styles.errorSub}>Kiểm tra URL và key Supabase</Text>
           <Pressable onPress={() => refetch()} style={styles.retryBtn}>
             <Text style={styles.retryText}>Thử lại</Text>
           </Pressable>

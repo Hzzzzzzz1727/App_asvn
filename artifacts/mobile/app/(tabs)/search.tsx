@@ -13,7 +13,7 @@ import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather, Ionicons } from "@expo/vector-icons";
-import { searchCases, type Customer } from "@/lib/api";
+import { searchCases, isConfigured, type Customer } from "@/lib/api";
 import CaseCard from "@/components/CaseCard";
 import Colors from "@/constants/colors";
 
@@ -27,7 +27,7 @@ export default function SearchScreen() {
   const { data: results, isLoading, isError } = useQuery({
     queryKey: ["search", query],
     queryFn: () => (query.trim().length >= 2 ? searchCases(query.trim()) : Promise.resolve<Customer[]>([])),
-    enabled: query.trim().length >= 2,
+    enabled: isConfigured && query.trim().length >= 2,
     staleTime: 10_000,
   });
 

@@ -10,7 +10,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, Feather } from "@expo/vector-icons";
-import { fetchAllCases, getStatusColor } from "@/lib/api";
+import { fetchAllCases, getStatusColor, isConfigured } from "@/lib/api";
 import Colors from "@/constants/colors";
 
 const C = Colors.light;
@@ -45,6 +45,7 @@ export default function StatsScreen() {
   const { data: cases, isLoading } = useQuery({
     queryKey: ["cases"],
     queryFn: fetchAllCases,
+    enabled: isConfigured,
   });
 
   const total = cases?.length ?? 0;
@@ -70,7 +71,12 @@ export default function StatsScreen() {
         <Text style={styles.headerTitle}>Thống Kê</Text>
       </View>
 
-      {isLoading ? (
+      {!isConfigured ? (
+        <View style={styles.center}>
+          <Ionicons name="settings-outline" size={48} color={C.textSecondary} />
+          <Text style={[styles.sectionTitle, { textAlign: "center" }]}>Chưa cấu hình Supabase</Text>
+        </View>
+      ) : isLoading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={C.primary} />
         </View>

@@ -1,17 +1,16 @@
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { Feather } from "@expo/vector-icons";
+import { isConfigured } from "@/lib/api";
 
 export default function ConfigBanner() {
-  const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? "";
-  const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? "";
-  if (url && key) return null;
+  if (isConfigured) return null;
 
   return (
     <View style={styles.banner}>
       <Feather name="alert-triangle" size={16} color="#F59E0B" />
       <Text style={styles.text}>
-        Chưa cấu hình Supabase. Thêm EXPO_PUBLIC_SUPABASE_URL và EXPO_PUBLIC_SUPABASE_ANON_KEY vào biến môi trường.
+        Chưa cấu hình Supabase. Vào Secrets thêm EXPO_PUBLIC_SUPABASE_URL và EXPO_PUBLIC_SUPABASE_ANON_KEY để kết nối dữ liệu.
       </Text>
     </View>
   );

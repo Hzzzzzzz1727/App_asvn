@@ -1,6 +1,9 @@
-import { supabase, type Customer } from "./supabase";
+import { getSupabase, isConfigured, type Customer } from "./supabase";
+
+export { type Customer, isConfigured };
 
 export async function fetchAllCases(): Promise<Customer[]> {
+  const supabase = getSupabase();
   const { data, error } = await supabase
     .from("customers")
     .select("id, ticketId, name, phone, serial, model, branch, address, issue, status, warehouse, lkItems, replacedPart, price, doneDate, createdAt")
@@ -11,6 +14,7 @@ export async function fetchAllCases(): Promise<Customer[]> {
 }
 
 export async function fetchCaseById(id: string): Promise<Customer | null> {
+  const supabase = getSupabase();
   const { data, error } = await supabase
     .from("customers")
     .select("*")
@@ -22,6 +26,7 @@ export async function fetchCaseById(id: string): Promise<Customer | null> {
 }
 
 export async function searchCases(query: string): Promise<Customer[]> {
+  const supabase = getSupabase();
   const { data, error } = await supabase
     .from("customers")
     .select("id, ticketId, name, phone, serial, model, branch, address, issue, status, warehouse, lkItems, replacedPart, price, doneDate, createdAt")
@@ -43,6 +48,7 @@ export async function createCase(payload: {
   address?: string;
   issue: string;
 }): Promise<Customer> {
+  const supabase = getSupabase();
   const newCase = {
     ...payload,
     status: "Đang xử lý",
@@ -68,6 +74,7 @@ export async function updateCaseStatus(
   status: string,
   extras?: { doneDate?: string; replacedPart?: string; price?: number }
 ): Promise<void> {
+  const supabase = getSupabase();
   const { error } = await supabase
     .from("customers")
     .update({ status, ...extras })
@@ -83,8 +90,4 @@ export function getStatusColor(status: string): string {
   if (s.includes("chờ") || s.includes("wait")) return "#3B82F6";
   if (s.includes("hủy") || s.includes("cancel")) return "#EF4444";
   return "#64748B";
-}
-
-export function getStatusLabel(status: string): string {
-  return status ?? "Không rõ";
 }
