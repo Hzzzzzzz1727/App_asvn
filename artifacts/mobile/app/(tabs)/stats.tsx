@@ -10,7 +10,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, Feather } from "@expo/vector-icons";
-import { fetchAllCases, getStatusColor, isConfigured } from "@/lib/api";
+import { fetchAllCases, getStatusLabel, isConfigured } from "@/lib/api";
 import Colors from "@/constants/colors";
 
 const C = Colors.light;
@@ -48,12 +48,11 @@ export default function StatsScreen() {
     enabled: isConfigured,
   });
 
-  const toS = (v: unknown) => (v == null ? "" : String(v)).toLowerCase();
   const total = cases?.length ?? 0;
-  const done = cases?.filter((c) => toS(c.status).includes("hoàn thành") || toS(c.status).includes("done") || !!c.doneDate).length ?? 0;
-  const processing = cases?.filter((c) => toS(c.status).includes("đang xử lý") || toS(c.status).includes("processing")).length ?? 0;
-  const waiting = cases?.filter((c) => toS(c.status).includes("chờ") || toS(c.status).includes("wait")).length ?? 0;
-  const cancelled = cases?.filter((c) => toS(c.status).includes("hủy") || toS(c.status).includes("cancel")).length ?? 0;
+  const done = cases?.filter((c) => getStatusLabel(c.status) === "Xong").length ?? 0;
+  const processing = cases?.filter((c) => getStatusLabel(c.status) === "Đang làm").length ?? 0;
+  const waiting = cases?.filter((c) => getStatusLabel(c.status) === "Chờ LK").length ?? 0;
+  const cancelled = cases?.filter((c) => getStatusLabel(c.status) === "Hủy").length ?? 0;
 
   // Branch breakdown
   const branchMap: Record<string, number> = {};

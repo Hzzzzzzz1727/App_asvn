@@ -8,7 +8,7 @@ import {
 } from "react-native";
 import { Feather, Ionicons } from "@expo/vector-icons";
 import Colors from "@/constants/colors";
-import { type Customer, getStatusColor } from "@/lib/api";
+import { type Customer, getStatusColor, getStatusLabel } from "@/lib/api";
 
 const C = Colors.light;
 
@@ -28,8 +28,8 @@ function formatDate(dateStr?: string | null): string {
 }
 
 export default function CaseCard({ item, onPress }: Props) {
-  const statusStr = item.status == null ? "" : String(item.status);
-  const statusColor = getStatusColor(statusStr);
+  const statusStr = getStatusLabel(item.status);
+  const statusColor = getStatusColor(item.status);
 
   return (
     <Pressable

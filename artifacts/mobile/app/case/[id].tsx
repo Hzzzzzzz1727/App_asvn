@@ -13,7 +13,7 @@ import { useLocalSearchParams, router } from "expo-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather, Ionicons } from "@expo/vector-icons";
-import { fetchCaseById, updateCaseStatus, getStatusColor } from "@/lib/api";
+import { fetchCaseById, updateCaseStatus, getStatusColor, getStatusLabel } from "@/lib/api";
 import Colors from "@/constants/colors";
 
 const C = Colors.light;
@@ -42,12 +42,10 @@ function formatDate(dateStr?: string | null): string {
   }
 }
 
-const STATUS_OPTIONS = [
-  "Đang xử lý",
-  "Chờ linh kiện",
-  "Đã có linh kiện",
-  "Hoàn thành",
-  "Hủy",
+const STATUS_OPTIONS: { label: string; value: number; destructive?: boolean }[] = [
+  { label: "Đang làm", value: 0 },
+  { label: "Chờ LK",  value: 1 },
+  { label: "Xong",    value: 2 },
 ];
 
 export default function CaseDetailScreen() {
@@ -63,8 +61,8 @@ export default function CaseDetailScreen() {
   });
 
   const { mutate: changeStatus, isPending } = useMutation({
-    mutationFn: ({ status }: { status: string }) =>
-      updateCaseStatus(id!, status, status === "Hoàn thành" ? { doneDate: new Date().toISOString() } : undefined),
+    mutationFn: ({ status }: { status: number }) =>
+      updateCaseStatus(id!, status, status === 2 ? { doneDate: new Date().toISOString() } : undefined),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["case", id] });
       queryClient.invalidateQueries({ queryKey: ["cases"] });
@@ -76,9 +74,9 @@ export default function CaseDetailScreen() {
       "Cập nhật trạng thái",
       "Chọn trạng thái mới",
       STATUS_OPTIONS.map((s) => ({
-        text: s,
-        onPress: () => changeStatus({ status: s }),
-        style: s === "Hủy" ? "destructive" : "default",
+        text: s.label,
+        onPress: () => changeStatus({ status: s.value }),
+        style: (s.destructive ? "destructive" : "default") as "destructive" | "default",
       })).concat([{ text: "Đóng", onPress: () => {}, style: "cancel" }])
     );
   };
@@ -142,7 +140,7 @@ export default function CaseDetailScreen() {
               style={[styles.statusBadge, { backgroundColor: statusColor + "20" }]}
             >
               <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
-              <Text style={[styles.statusText, { color: statusColor }]}>{caseData.status}</Text>
+              <Text style={[styles.statusText, { color: statusColor }]}>{getStatusLabel(caseData.status)}</Text>
               <Feather name="chevron-down" size={13} color={statusColor} />
             </Pressable>
           </View>
