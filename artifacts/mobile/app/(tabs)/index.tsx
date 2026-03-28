@@ -16,13 +16,16 @@ import { Feather, Ionicons } from "@expo/vector-icons";
 import {
   fetchAllCases,
   isConfigured,
-  filterByKho,
+  filterAsvnBySubKho,
+  filterByOuterKho,
   filterByStatus,
   getStatusLabel,
+  isAsvn, isCsvn, isNgoai,
   type Customer,
-  type KhoType,
-  KHO_MAIN,
-  KHO_EXTENDED,
+  type AsvnSubKho,
+  type OuterKho,
+  ASVN_SUB_KHOS,
+  OUTER_KHOS,
 } from "@/lib/api";
 import CaseCard from "@/components/CaseCard";
 import ConfigBanner from "@/components/ConfigBanner";
@@ -38,22 +41,26 @@ const STATUS_BUTTONS: { key: StatusFilter; label: string; color: string; icon: s
   { key: "2", label: "Xong",     color: "#22C55E", icon: "✅" },
 ];
 
-function countByStatus(cases: Customer[], statusKey: StatusFilter): number {
-  if (statusKey === "all") return cases.length;
+function countStatus(cases: Customer[], key: StatusFilter): number {
+  if (key === "all") return cases.length;
   return cases.filter((c) => {
     const label = getStatusLabel(c.status);
-    if (statusKey === "0") return label === "Đang làm";
-    if (statusKey === "1") return label === "Chờ LK";
-    if (statusKey === "2") return label === "Xong";
-    if (statusKey === "huy") return label === "Hủy";
+    if (key === "0") return label === "Đang làm";
+    if (key === "1") return label === "Chờ LK";
+    if (key === "2") return label === "Xong";
     return false;
   }).length;
 }
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const [gearMode, setGearMode] = useState(false);
-  const [activeKho, setActiveKho] = useState<KhoType>("TDP");
+
+  // Website logic:
+  //  outerMode=false → inner view: TDP | NV (ASVN sub-kho)
+  //  outerMode=true  → outer view: ASVN | CSVN | Ca Ngoài
+  const [outerMode, setOuterMode] = useState(false);
+  const [asvnSubKho, setAsvnSubKho] = useState<AsvnSubKho>("TDP");
+  const [outerKho, setOuterKho] = useState<OuterKho>("ASVN");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
   const { data: allCases, isLoading, isError, refetch, isFetching } = useQuery({
@@ -62,32 +69,65 @@ export default function HomeScreen() {
     enabled: isConfigured,
   });
 
-  const khoList = gearMode ? KHO_EXTENDED : KHO_MAIN;
+  const topPad = Platform.OS === "web" ? 67 : insets.top;
 
-  // When switching gear mode, reset to first kho of that mode
-  const handleGearToggle = () => {
-    const nextGear = !gearMode;
-    setGearMode(nextGear);
-    setActiveKho(nextGear ? KHO_EXTENDED[0] : KHO_MAIN[0]);
-    setStatusFilter("all");
-  };
-
-  const handleKhoSelect = (kho: KhoType) => {
-    setActiveKho(kho);
-    setStatusFilter("all");
-  };
-
-  const khoCases = useMemo(
-    () => (allCases ? filterByKho(allCases, activeKho) : []),
-    [allCases, activeKho]
-  );
+  // Get cases for the current kho selection
+  const khoCases = useMemo(() => {
+    if (!allCases) return [];
+    if (!outerMode) {
+      // Inner mode: ASVN cases filtered by sub-kho (TDP or NV)
+      return filterAsvnBySubKho(allCases, asvnSubKho);
+    } else {
+      // Outer mode: CSVN or Ca Ngoài (ASVN outer just shows all ASVN)
+      return filterByOuterKho(allCases, outerKho);
+    }
+  }, [allCases, outerMode, asvnSubKho, outerKho]);
 
   const filtered = useMemo(
     () => filterByStatus(khoCases, statusFilter),
     [khoCases, statusFilter]
   );
 
-  const topPad = Platform.OS === "web" ? 67 : insets.top;
+  // Count per sub-kho for badges (inner mode)
+  const asvnCases = useMemo(() => allCases?.filter(isAsvn) ?? [], [allCases]);
+  const csvnCases = useMemo(() => allCases?.filter(isCsvn) ?? [], [allCases]);
+  const ngoaiCases = useMemo(() => allCases?.filter(isNgoai) ?? [], [allCases]);
+
+  const handleGear = () => {
+    if (outerMode) {
+      // Already in outer mode → go back to inner (ASVN sub-kho)
+      setOuterMode(false);
+      setStatusFilter("all");
+    } else {
+      // Go to outer mode
+      setOuterMode(true);
+      setOuterKho("ASVN");
+      setStatusFilter("all");
+    }
+  };
+
+  const handleSubKho = (kho: AsvnSubKho) => {
+    setAsvnSubKho(kho);
+    setStatusFilter("all");
+  };
+
+  const handleOuterKho = (kho: OuterKho) => {
+    if (kho === "ASVN") {
+      // Go back to inner TDP|NV view
+      setOuterMode(false);
+      setStatusFilter("all");
+    } else {
+      setOuterKho(kho);
+      setStatusFilter("all");
+    }
+  };
+
+  const getOuterCount = (kho: OuterKho) => {
+    if (kho === "ASVN") return asvnCases.length;
+    if (kho === "CSVN") return csvnCases.length;
+    if (kho === "Ca Ngoài") return ngoaiCases.length;
+    return 0;
+  };
 
   const renderItem = useCallback(
     ({ item }: { item: Customer }) => (
@@ -98,6 +138,8 @@ export default function HomeScreen() {
     ),
     []
   );
+
+  const showData = isConfigured && !isLoading && !isError && !!allCases;
 
   return (
     <View style={[styles.container, { paddingTop: topPad }]}>
@@ -115,60 +157,88 @@ export default function HomeScreen() {
         </Pressable>
       </View>
 
-      {/* Config Warning */}
       <ConfigBanner />
 
-      {/* Kho Selector */}
+      {/* Kho selector row */}
       <View style={styles.khoRow}>
-        {/* Gear toggle */}
+        {/* Gear icon */}
         <Pressable
-          onPress={handleGearToggle}
-          style={[styles.gearBtn, gearMode && styles.gearBtnActive]}
+          onPress={handleGear}
+          style={[styles.gearBtn, outerMode && styles.gearBtnActive]}
         >
-          <Feather name="settings" size={18} color={gearMode ? C.primary : C.textSecondary} />
+          <Feather name="settings" size={18} color={outerMode ? C.primary : C.textSecondary} />
         </Pressable>
 
-        {/* Kho buttons */}
-        {khoList.map((kho) => {
-          const count = allCases ? filterByKho(allCases, kho).length : 0;
-          const isActive = activeKho === kho;
-          return (
-            <Pressable
-              key={kho}
-              onPress={() => handleKhoSelect(kho)}
-              style={({ pressed }) => [
-                styles.khoBtn,
-                isActive && styles.khoBtnActive,
-                pressed && { opacity: 0.8 },
-                kho === "Ca Ngoài" && styles.khoBtnWide,
-              ]}
-            >
-              <Text style={[styles.khoBtnText, isActive && styles.khoBtnTextActive]} numberOfLines={1}>
-                {kho}
-              </Text>
-              {count > 0 && (
-                <View style={[styles.khoCount, isActive && styles.khoCountActive]}>
-                  <Text style={[styles.khoCountText, isActive && styles.khoCountTextActive]}>
-                    {count}
-                  </Text>
-                </View>
-              )}
-            </Pressable>
-          );
-        })}
+        {!outerMode ? (
+          // Inner mode: TDP | NV (ASVN sub-kho)
+          ASVN_SUB_KHOS.map((kho) => {
+            const count = filterAsvnBySubKho(asvnCases, kho).length;
+            const isActive = asvnSubKho === kho;
+            return (
+              <Pressable
+                key={kho}
+                onPress={() => handleSubKho(kho)}
+                style={[styles.khoBtn, isActive && styles.khoBtnActive]}
+              >
+                <Text style={[styles.khoBtnText, isActive && styles.khoBtnTextActive]}>{kho}</Text>
+                {count > 0 && (
+                  <View style={[styles.khoCount, isActive && styles.khoCountActive]}>
+                    <Text style={[styles.khoCountText, isActive && styles.khoCountTextActive]}>
+                      {count}
+                    </Text>
+                  </View>
+                )}
+              </Pressable>
+            );
+          })
+        ) : (
+          // Outer mode: ASVN | CSVN | Ca Ngoài
+          OUTER_KHOS.map((kho) => {
+            const count = getOuterCount(kho);
+            const isActive = outerKho === kho && kho !== "ASVN";
+            return (
+              <Pressable
+                key={kho}
+                onPress={() => handleOuterKho(kho)}
+                style={[
+                  styles.khoBtn,
+                  isActive && styles.khoBtnActive,
+                  kho === "Ca Ngoài" && styles.khoBtnWide,
+                ]}
+              >
+                <Text
+                  style={[styles.khoBtnText, isActive && styles.khoBtnTextActive]}
+                  numberOfLines={1}
+                >
+                  {kho}
+                </Text>
+                {count > 0 && (
+                  <View style={[styles.khoCount, isActive && styles.khoCountActive]}>
+                    <Text style={[styles.khoCountText, isActive && styles.khoCountTextActive]}>
+                      {count}
+                    </Text>
+                  </View>
+                )}
+              </Pressable>
+            );
+          })
+        )}
       </View>
 
-      {/* Status filter boxes */}
-      {isConfigured && !isLoading && !isError && allCases && (
+      {/* Status count boxes */}
+      {showData && (
         <View style={styles.statusRow}>
           {STATUS_BUTTONS.map((btn) => {
-            const count = countByStatus(khoCases, btn.key);
+            const count = countStatus(khoCases, btn.key);
             const isActive = statusFilter === btn.key;
             return (
               <Pressable
                 key={btn.key}
                 onPress={() => setStatusFilter(isActive ? "all" : btn.key)}
-                style={[styles.statusBox, isActive && { borderColor: btn.color, backgroundColor: btn.color + "12" }]}
+                style={[
+                  styles.statusBox,
+                  isActive && { borderColor: btn.color, backgroundColor: btn.color + "12" },
+                ]}
               >
                 <Text style={styles.statusBoxIcon}>{btn.icon}</Text>
                 <Text style={[styles.statusBoxLabel, isActive && { color: btn.color }]} numberOfLines={1}>
@@ -181,12 +251,14 @@ export default function HomeScreen() {
         </View>
       )}
 
-      {/* List */}
+      {/* List content */}
       {!isConfigured ? (
         <View style={styles.center}>
           <Ionicons name="settings-outline" size={48} color={C.textSecondary} />
           <Text style={styles.emptyTitle}>Chưa cấu hình</Text>
-          <Text style={styles.emptySub}>Vào Secrets thêm{"\n"}EXPO_PUBLIC_SUPABASE_URL{"\n"}EXPO_PUBLIC_SUPABASE_ANON_KEY</Text>
+          <Text style={styles.emptySub}>
+            Vào Secrets thêm{"\n"}EXPO_PUBLIC_SUPABASE_URL{"\n"}EXPO_PUBLIC_SUPABASE_ANON_KEY
+          </Text>
         </View>
       ) : isLoading ? (
         <View style={styles.center}>
@@ -207,7 +279,11 @@ export default function HomeScreen() {
           <Ionicons name="clipboard-outline" size={48} color={C.textSecondary} />
           <Text style={styles.emptyTitle}>Không có ca nào</Text>
           <Text style={styles.emptySub}>
-            {statusFilter !== "all" ? "Không có ca nào với trạng thái này" : `Kho ${activeKho} chưa có ca`}
+            {statusFilter !== "all"
+              ? "Không có ca nào với trạng thái này"
+              : outerMode
+              ? `Kho ${outerKho} chưa có ca`
+              : `ASVN – ${asvnSubKho} chưa có ca`}
           </Text>
         </View>
       ) : (
@@ -215,7 +291,10 @@ export default function HomeScreen() {
           data={filtered}
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
-          contentContainerStyle={[styles.list, Platform.OS === "web" ? { paddingBottom: 34 } : {}]}
+          contentContainerStyle={[
+            styles.list,
+            Platform.OS === "web" ? { paddingBottom: 34 } : {},
+          ]}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
@@ -231,10 +310,7 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: C.background,
-  },
+  container: { flex: 1, backgroundColor: C.background },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -267,8 +343,6 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 4,
   },
-
-  // Kho selector
   khoRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -301,22 +375,19 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: C.border,
     gap: 6,
+    minWidth: 0,
   },
   khoBtnActive: {
     backgroundColor: C.primary,
     borderColor: C.primary,
   },
-  khoBtnWide: {
-    flex: 1.3,
-  },
+  khoBtnWide: { flex: 1.4 },
   khoBtnText: {
     fontSize: 14,
     fontFamily: "Inter_700Bold",
     color: C.textSecondary,
   },
-  khoBtnTextActive: {
-    color: "#fff",
-  },
+  khoBtnTextActive: { color: "#fff" },
   khoCount: {
     backgroundColor: C.border,
     borderRadius: 8,
@@ -325,19 +396,13 @@ const styles = StyleSheet.create({
     minWidth: 20,
     alignItems: "center",
   },
-  khoCountActive: {
-    backgroundColor: "rgba(255,255,255,0.25)",
-  },
+  khoCountActive: { backgroundColor: "rgba(255,255,255,0.25)" },
   khoCountText: {
     fontSize: 11,
     fontFamily: "Inter_700Bold",
     color: C.textSecondary,
   },
-  khoCountTextActive: {
-    color: "#fff",
-  },
-
-  // Status boxes
+  khoCountTextActive: { color: "#fff" },
   statusRow: {
     flexDirection: "row",
     paddingHorizontal: 16,
@@ -354,9 +419,7 @@ const styles = StyleSheet.create({
     borderColor: C.border,
     gap: 2,
   },
-  statusBoxIcon: {
-    fontSize: 18,
-  },
+  statusBoxIcon: { fontSize: 18 },
   statusBoxLabel: {
     fontSize: 11,
     fontFamily: "Inter_600SemiBold",
@@ -367,12 +430,7 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontFamily: "Inter_700Bold",
   },
-
-  // List
-  list: {
-    paddingTop: 4,
-    paddingBottom: 120,
-  },
+  list: { paddingTop: 4, paddingBottom: 120 },
   center: {
     flex: 1,
     alignItems: "center",

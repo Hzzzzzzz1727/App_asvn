@@ -2,7 +2,7 @@ import { getSupabase, isConfigured, type Customer } from "./supabase";
 
 export { type Customer, isConfigured };
 
-// Status values from the database (numeric)
+// Status values (numeric in DB: 0=Đang làm, 1=Chờ LK, 2=Xong)
 export const STATUS_MAP: Record<string | number, string> = {
   0: "Đang làm",
   1: "Chờ LK",
@@ -13,7 +13,6 @@ export function getStatusLabel(status: unknown): string {
   if (status == null) return "—";
   const s = String(status);
   if (STATUS_MAP[s]) return STATUS_MAP[s];
-  // Fallback for string-based status
   const lower = s.toLowerCase();
   if (lower.includes("hoàn thành") || lower.includes("xong") || lower.includes("done")) return "Xong";
   if (lower.includes("chờ") || lower.includes("wait")) return "Chờ LK";
@@ -31,39 +30,57 @@ export function getStatusColor(status: unknown): string {
   return "#64748B";
 }
 
-// Kho (warehouse) classification
-export type KhoType = "TDP" | "NV" | "ASVN" | "CSVN" | "Ca Ngoài";
-export const KHO_MAIN: KhoType[] = ["TDP", "NV"];
-export const KHO_EXTENDED: KhoType[] = ["ASVN", "CSVN", "Ca Ngoài"];
+// ─── Kho classification ─────────────────────────────────────────────────────
+//
+// Website logic (from source):
+//   - ASVN cases: ticketId.startsWith("ASVN"), sub-classified by warehouse ("TDP" | "NV")
+//   - CSVN cases: ticketId.startsWith("CSVN")
+//   - Ca Ngoài:   ticketId.startsWith("NGOAI")
+//
+// Default view: TDP | NV  ← ASVN sub-kho selector
+// Gear view:    ASVN | CSVN | Ca Ngoài  ← outer selector
+//
 
-export function getKhoOfCase(c: Customer): KhoType {
-  const ticketId = String(c.ticketId ?? "").toUpperCase();
-  const warehouse = String(c.warehouse ?? "").toUpperCase();
+export type AsvnSubKho = "TDP" | "NV";
+export type OuterKho = "ASVN" | "CSVN" | "Ca Ngoài";
 
-  // Check ticketId prefix first (most reliable)
-  if (ticketId.startsWith("ASVN")) return "ASVN";
-  if (ticketId.startsWith("CSVN")) return "CSVN";
-  if (ticketId.startsWith("NGOAI") || ticketId.startsWith("CA-NGOAI") || ticketId.startsWith("CANGOAI")) return "Ca Ngoài";
+export const ASVN_SUB_KHOS: AsvnSubKho[] = ["TDP", "NV"];
+export const OUTER_KHOS: OuterKho[] = ["ASVN", "CSVN", "Ca Ngoài"];
 
-  // Fall back to warehouse field
-  if (warehouse === "TDP") return "TDP";
-  if (warehouse === "NV") return "NV";
-  if (warehouse === "ASVN") return "ASVN";
-  if (warehouse === "CSVN") return "CSVN";
-  if (warehouse === "NGOAI" || warehouse === "CA NGOAI" || warehouse === "CA_NGOAI") return "Ca Ngoài";
-
-  // Numeric-only ticket IDs are typically CSVN
-  if (ticketId.match(/^\d{5,}$/)) return "CSVN";
-
-  // Default to TDP if warehouse is TDP or unrecognized
-  return "TDP";
+/** Is this case an ASVN case? */
+export function isAsvn(c: Customer): boolean {
+  return String(c.ticketId ?? "").toUpperCase().startsWith("ASVN");
 }
 
-export function filterByKho(cases: Customer[], kho: KhoType): Customer[] {
-  return cases.filter((c) => getKhoOfCase(c) === kho);
+/** Is this case a CSVN case? */
+export function isCsvn(c: Customer): boolean {
+  return String(c.ticketId ?? "").toUpperCase().startsWith("CSVN");
 }
 
-export function filterByStatus(cases: Customer[], statusFilter: "all" | "0" | "1" | "2" | "huy"): Customer[] {
+/** Is this case a Ca Ngoài case? */
+export function isNgoai(c: Customer): boolean {
+  return String(c.ticketId ?? "").toUpperCase().startsWith("NGOAI");
+}
+
+/** Filter ASVN cases by sub-kho (TDP or NV) */
+export function filterAsvnBySubKho(cases: Customer[], subKho: AsvnSubKho): Customer[] {
+  return cases.filter(
+    (c) => isAsvn(c) && String(c.warehouse ?? "").toUpperCase() === subKho
+  );
+}
+
+/** Filter by outer kho */
+export function filterByOuterKho(cases: Customer[], kho: OuterKho): Customer[] {
+  if (kho === "ASVN") return cases.filter(isAsvn);
+  if (kho === "CSVN") return cases.filter(isCsvn);
+  if (kho === "Ca Ngoài") return cases.filter(isNgoai);
+  return [];
+}
+
+export function filterByStatus(
+  cases: Customer[],
+  statusFilter: "all" | "0" | "1" | "2" | "huy"
+): Customer[] {
   if (statusFilter === "all") return cases;
   return cases.filter((c) => {
     const label = getStatusLabel(c.status);
@@ -75,11 +92,15 @@ export function filterByStatus(cases: Customer[], statusFilter: "all" | "0" | "1
   });
 }
 
+// ─── API calls ───────────────────────────────────────────────────────────────
+
 export async function fetchAllCases(): Promise<Customer[]> {
   const supabase = getSupabase();
   const { data, error } = await supabase
     .from("customers")
-    .select("id, ticketId, name, phone, serial, model, branch, address, issue, status, warehouse, lkItems, replacedPart, price, doneDate, createdAt")
+    .select(
+      "id, ticketId, name, phone, serial, model, branch, address, issue, status, warehouse, lkItems, replacedPart, price, doneDate, createdAt"
+    )
     .order("createdAt", { ascending: false });
 
   if (error) throw new Error(error.message);
@@ -102,8 +123,12 @@ export async function searchCases(query: string): Promise<Customer[]> {
   const supabase = getSupabase();
   const { data, error } = await supabase
     .from("customers")
-    .select("id, ticketId, name, phone, serial, model, branch, address, issue, status, warehouse, lkItems, replacedPart, price, doneDate, createdAt")
-    .or(`name.ilike.%${query}%,phone.ilike.%${query}%,serial.ilike.%${query}%,model.ilike.%${query}%,ticketId.ilike.%${query}%`)
+    .select(
+      "id, ticketId, name, phone, serial, model, branch, address, issue, status, warehouse, lkItems, replacedPart, price, doneDate, createdAt"
+    )
+    .or(
+      `name.ilike.%${query}%,phone.ilike.%${query}%,serial.ilike.%${query}%,model.ilike.%${query}%,ticketId.ilike.%${query}%`
+    )
     .order("createdAt", { ascending: false })
     .limit(50);
 
